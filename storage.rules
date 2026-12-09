@@ -1,0 +1,37 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function hasRole(role) {
+      return signedIn()
+        && request.auth.token.role == role
+        && firestore.exists(
+          /databases/(default)/documents/users/$(request.auth.uid)
+        )
+        && firestore.get(
+          /databases/(default)/documents/users/$(request.auth.uid)
+        ).data.role == role
+        && firestore.get(
+          /databases/(default)/documents/users/$(request.auth.uid)
+        ).data.status == 'Active';
+    }
+
+    match /applications/{ownerUid}/{requirementId}/{fileName} {
+      allow read: if hasRole('staff') || hasRole('administrator')
+        || (hasRole('applicant') && request.auth.uid == ownerUid);
+      allow create, update: if hasRole('applicant')
+        && request.auth.uid == ownerUid
+        && fileName == 'current'
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches(
+          '^(application/pdf|image/jpeg|image/png)$'
+        );
+      allow delete: if hasRole('administrator')
+        || (hasRole('applicant') && request.auth.uid == ownerUid);
+    }
+  }
+}

@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function activeUser() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'Active'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+          == request.auth.token.role;
+    }
+
+    function hasRole(role) {
+      return activeUser() && request.auth.token.role == role;
+    }
+
+    function isStaffOrAdmin() {
+      return hasRole('staff') || hasRole('administrator');
+    }
+
+    match /applications/{ownerUid} {
+      allow read: if isStaffOrAdmin()
+        || (hasRole('applicant') && request.auth.uid == ownerUid
+          && resource.data.ownerUid == request.auth.uid);
+      allow create: if isStaffOrAdmin();
+      allow update: if isStaffOrAdmin();
+      allow delete: if hasRole('administrator');
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn()
+        && (request.auth.uid == uid || isStaffOrAdmin());
+      allow write: if false;
+    }
+
+    match /system/{documentId} {
+      allow read: if activeUser();
+      allow write: if hasRole('administrator')
+        && documentId == 'admission';
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isStaffOrAdmin();
+      allow write: if false;
+    }
+  }
+}

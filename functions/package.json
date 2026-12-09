@@ -1,0 +1,17 @@
+{
+  "name": "letran-admissions-functions",
+  "private": true,
+  "main": "index.cjs",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "lint": "node --check index.cjs",
+    "set-role": "node scripts/set-user-role.cjs"
+  },
+  "dependencies": {
+    "figma-make-app": "file:..",
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  }
+}
